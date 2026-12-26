@@ -9,6 +9,7 @@ import rateLimit from "express-rate-limit";
 import { WebSocketServer, WebSocket } from "ws";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { createGame, beginTurn, selectCard, getLegalMoves, applyMove, passTurn } from "../src/engine.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -45,6 +46,16 @@ const rooms = new Map();
 const sockets = new Map();
 const code = () => { let s=""; const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; for(let i=0;i<6;i++) s+=chars[randomInt(chars.length)]; return s; };
 const publicRoom = r => ({ code:r.code, mode:r.mode, rules:r.rules, status:r.status, seats:r.seats.map(s=>s?{name:s.name,ready:s.ready}:null), createdAt:r.createdAt });
+function gameView(r,userId){
+  const state=r?.state;
+  if(!state?.players)return null;
+  const ownSeat=r.seats.findIndex(s=>s?.userId===userId);
+  return {
+    turn:state.turn,status:state.status,winner:state.winner,currentCard:state.currentCard?{id:state.currentCard.id,rank:state.currentCard.rank}:null,
+    players:state.players.map(p=>({seat:p.seat,team:p.team,marbles:p.marbles,handCount:p.hand.length,hand:p.seat===ownSeat?p.hand:undefined}))
+  };
+}
+const sendError=(ws,message)=>ws.send(JSON.stringify({type:"error",message}));
 async function audit(roomCode, actor, event, details = {}) {
   if (!adminDb) return;
   await adminDb.from("game_events").insert({ room_code: roomCode, actor_id: actor || null, event_type: event, details });
@@ -139,9 +150,9 @@ wss.on("connection",ws=>{
    if(error||!data?.user)return ws.close(4401,"invalid token");
    const roomCode=String(msg.roomCode||"").toUpperCase();room=rooms.get(roomCode);
    if(!room||!room.seats.some(s=>s?.userId===data.user.id))return ws.close(4404,"not a room member");
-   user=data.user;joined=true;clearTimeout(authTimeout);
+   user=data.user;ws.userId=user.id;joined=true;clearTimeout(authTimeout);
    if(!sockets.has(roomCode))sockets.set(roomCode,new Set());sockets.get(roomCode).add(ws);
-   ws.send(JSON.stringify({type:"connected",room:publicRoom(room)}));
+   ws.send(JSON.stringify({type:"connected",room:publicRoom(room),game:gameView(room,user.id)}));
    broadcast(roomCode,{type:"presence",userId:user.id,online:true});
    return;
   }
