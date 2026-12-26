@@ -2,6 +2,14 @@ name: Deploy MUNYAR JACKAROO to GitHub Pages
 on:
   push:
     branches: [main]
+    paths:
+      - "index.html"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 permissions:
   contents: read
