@@ -52,7 +52,7 @@ function gameView(r,userId){
   const ownSeat=r.seats.findIndex(s=>s?.userId===userId);
   return {
     turn:state.turn,status:state.status,winner:state.winner,currentCard:state.currentCard?{id:state.currentCard.id,rank:state.currentCard.rank}:null,
-    players:state.players.map(p=>({seat:p.seat,team:p.team,marbles:p.marbles,handCount:p.hand.length,hand:p.seat===ownSeat?p.hand:undefined}))
+    players:state.players.map(p=>({seat:p.seat,team:p.team,name:r.seats[p.seat]?.name||("Player "+(p.seat+1)),marbles:p.marbles,handCount:p.hand.length,hand:p.seat===ownSeat?p.hand:undefined}))
   };
 }
 const sendError=(ws,message)=>ws.send(JSON.stringify({type:"error",message}));
@@ -168,7 +168,7 @@ wss.on("connection",ws=>{
    broadcast(room.code,{type:"room_updated",room:publicRoom(room)});return;
   }
   if(msg.type==="start"){
-   if(room.hostId!==user.id)return ws.send(JSON.stringify({type:"error",message:"بدء المباراة متاح لمنشئ الغرفة فقط."}));
+   if(room.hostId!==user.id)return ws.send(JSON.stringify({type:"error",message:"بدء المباراة متاح لمنشئ الغرفة فقط."}));\n   if(room.status!=="waiting")return sendError(ws,"الغرفة ليست في حالة انتظار.");
    if(room.seats.some(s=>!s)||room.seats.some(s=>!s.ready))return ws.send(JSON.stringify({type:"error",message:"يجب اكتمال المقاعد وموافقة جميع اللاعبين."}));
    room.status="active";room.state=beginTurn(createGame({playerCount:room.seats.length}));
    await saveRoom(room);await audit(room.code,user.id,"match_started",{mode:room.mode});
