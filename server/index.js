@@ -148,6 +148,7 @@ wss.on("connection",ws=>{
   let msg;try{msg=JSON.parse(raw.toString());}catch{return ws.close(4400,"invalid json");}
   if(!joined){
    if(msg.type!=="authenticate"||typeof msg.token!=="string")return ws.close(4401,"authenticate first");
+   if(!configured||!authDb)return ws.close(4503,"server not configured");
    const {data,error}=await authDb.auth.getUser(msg.token);
    if(error||!data?.user)return ws.close(4401,"invalid token");
    const roomCode=String(msg.roomCode||"").toUpperCase();room=rooms.get(roomCode);
