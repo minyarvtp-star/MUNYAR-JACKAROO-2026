@@ -15,7 +15,7 @@
 5. لا تضع service_role key في الواجهة أو GitHub أو أي ملف يبدأ بـ public.
 
 ## تجهيز Render
-1. افتح https://render.com وأنشئ Web Service جديداً من مستودع `minyarvtp-star/MUNYAR-PLAY-X`.
+1. افتح https://render.com وأنشئ Web Service جديداً من مستودع `minyarvtp-star/MUNYAR-JACKAROO-2026`.
 2. Runtime: Node، Build: `npm install`، Start: `npm start`.
 3. أضف متغيرات البيئة من لوحة Render:
    - `SUPABASE_URL`
