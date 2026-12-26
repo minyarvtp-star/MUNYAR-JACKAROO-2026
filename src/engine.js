@@ -6,7 +6,8 @@ const copy=x=>structuredClone(x);
 export function createGame({seed=Date.now(),playerCount=4}={}){
  const deck=[]; for(const rank of Object.keys(CARD_VALUES))for(let i=0;i<4;i++)deck.push({id:rank+"-"+i,rank});
  let x=Number(seed)>>>0||1;for(let i=deck.length-1;i>0;i--){x=(1664525*x+1013904223)>>>0;const j=x%(i+1);[deck[i],deck[j]]=[deck[j],deck[i]]}
- if(![2,4].includes(playerCount))throw new Error("عدد اللاعبين يجب أن يكون 2 أو 4");\n const players=Array.from({length:playerCount},(_,seat)=>({seat,team:teamOf(seat),marbles:Array(4).fill(-1),hand:[]}));
+ if(![2,4].includes(playerCount))throw new Error("عدد اللاعبين يجب أن يكون 2 أو 4");
+ const players=Array.from({length:playerCount},(_,seat)=>({seat,team:teamOf(seat),marbles:Array(4).fill(-1),hand:[]}));
  for(let round=0;round<4;round++)for(const p of players)p.hand.push(deck.pop());
  return {version:2,players,turn:0,deck,discard:[],currentCard:null,status:"playing",winner:null,lastAction:null};
 }
