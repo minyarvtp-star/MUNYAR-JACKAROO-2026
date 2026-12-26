@@ -44,7 +44,9 @@ function split7Moves(game,seat){
   for(let m1=0;m1<4;m1++)for(let m2=0;m2<4;m2++){
    if(a&&b&&m1===m2)continue;
    const parts=[];let shadow=copy(game),ok=true;
-   for(const [m,steps] of [[m1,a],[m2,b]]){if(!steps)continue;const from=shadow.players[seat].marbles[m];if(from<0||from>=64){ok=false;break}const to=pathClear(shadow,seat,m,from,steps);if(to===null){ok=false;break}shadow.players[seat].marbles[m]=to;parts.push({marble:m,steps})}
+   for(const [m,steps] of [[m1,a],[m2,b]]){if(!steps)continue;const from=shadow.players[seat].marbles[m];if(from<0||from>=64){ok=false;break}const to=pathClear(shadow,seat,m,from,steps);if(to===null){ok=false;break}shadow.players[seat].marbles[m]=to;
+    if(to<64&&!SAFE_SPACES.has(globalAt(seat,to))){const landing=globalAt(seat,to);for(const opponent of shadow.players){if(opponent.team===teamOf(seat))continue;opponent.marbles=opponent.marbles.map(v=>v>=0&&v<64&&globalAt(opponent.seat,v)===landing?-1:v)}}
+    parts.push({marble:m,steps})}
    if(ok&&parts.length)out.push({type:"split7",parts});
   }
  }
