@@ -1,7 +1,5 @@
 import express from "express";
 import http from "node:http";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { randomInt } from "node:crypto";
 import cors from "cors";
 import helmet from "helmet";
@@ -11,8 +9,6 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createGame, beginTurn, selectCard, getLegalMoves, applyMove, passTurn } from "../src/engine.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(__dirname, "..");
 const required = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
 for (const key of required) if (!process.env[key]) console.warn(`[config] Missing ${key}; API will return a setup error.`);
 const configured = required.every(k => !!process.env[k]);
@@ -29,7 +25,6 @@ app.use(cors({ origin: (origin, cb) => {
 }, credentials: false }));
 app.use(express.json({ limit: "32kb" }));
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: "draft-8", legacyHeaders: false }));
-app.use(express.static(root, { extensions: ["html"] }));
 
 const fail = (res, status, message) => res.status(status).json({ error: message });
 async function authenticate(req, res, next) {
