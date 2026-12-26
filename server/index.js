@@ -61,7 +61,12 @@ async function audit(roomCode, actor, event, details = {}) {
   await adminDb.from("game_events").insert({ room_code: roomCode, actor_id: actor || null, event_type: event, details });
 }
 function broadcast(roomCode, payload) {
-  for (const ws of sockets.get(roomCode) || []) if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+  const room=rooms.get(roomCode);
+  for (const ws of sockets.get(roomCode) || []) if (ws.readyState === WebSocket.OPEN) {
+    const outgoing={...payload};
+    if(room && ["match_started","game_updated"].includes(payload.type))outgoing.game=gameView(room,ws.userId);
+    ws.send(JSON.stringify(outgoing));
+  }
 }
 async function saveRoom(r) {
   if (!adminDb) return;
@@ -165,8 +170,8 @@ wss.on("connection",ws=>{
   if(msg.type==="start"){
    if(room.hostId!==user.id)return ws.send(JSON.stringify({type:"error",message:"بدء المباراة متاح لمنشئ الغرفة فقط."}));
    if(room.seats.some(s=>!s)||room.seats.some(s=>!s.ready))return ws.send(JSON.stringify({type:"error",message:"يجب اكتمال المقاعد وموافقة جميع اللاعبين."}));
-   room.status="active";room.state={...room.state,started:true,startedAt:new Date().toISOString()};
-   await saveRoom(room);await audit(room.code,user.id,"match_started",{});
+   room.status="active";room.state=beginTurn(createGame({playerCount:room.seats.length}));
+   await saveRoom(room);await audit(room.code,user.id,"match_started",{mode:room.mode});
    broadcast(room.code,{type:"match_started",room:publicRoom(room)});return;
   }
   if(msg.type==="chat"){
@@ -174,8 +179,38 @@ wss.on("connection",ws=>{
    await audit(room.code,user.id,"chat_message",{length:text.length});
    broadcast(room.code,{type:"chat",userId:user.id,name:room.seats.find(s=>s?.userId===user.id)?.name,text,at:new Date().toISOString()});return;
   }
+  if(msg.type==="select_card"){
+   const seat=room.seats.findIndex(s=>s?.userId===user.id);
+   if(room.status!=="active"||!room.state?.players)return sendError(ws,"المباراة لم تبدأ بعد.");
+   if(seat!==room.state.turn)return sendError(ws,"ليس دورك الآن.");
+   try{
+     room.state=selectCard(room.state,String(msg.cardId||""));
+     ws.send(JSON.stringify({type:"card_selected",game:gameView(room,user.id),legalMoves:getLegalMoves(room.state)}));
+   }catch(error){sendError(ws,error.message)}
+   return;
+  }
   if(msg.type==="move"){
-   ws.send(JSON.stringify({type:"error",message:"محرك القواعد التنافسي لم يُفعّل بعد؛ لن نقبل حركة غير متحققة."}));
+   const seat=room.seats.findIndex(s=>s?.userId===user.id);
+   if(room.status!=="active"||!room.state?.players)return sendError(ws,"المباراة لم تبدأ بعد.");
+   if(seat!==room.state.turn)return sendError(ws,"ليس دورك الآن.");
+   if(!msg.action||typeof msg.action!=="object")return sendError(ws,"بيانات الحركة غير صالحة.");
+   try{
+     room.state=beginTurn(applyMove(room.state,msg.action));
+     if(room.state.status==="finished")room.status="finished";
+     await saveRoom(room);await audit(room.code,user.id,"move_applied",{actionType:room.state.lastAction?.type,turn:room.state.turn});
+     broadcast(room.code,{type:"game_updated",room:publicRoom(room)});
+   }catch(error){sendError(ws,error.message)}
+   return;
+  }
+  if(msg.type==="pass"){
+   const seat=room.seats.findIndex(s=>s?.userId===user.id);
+   if(room.status!=="active"||seat!==room.state?.turn)return sendError(ws,"ليس دورك الآن.");
+   try{
+     room.state=beginTurn(passTurn(room.state));
+     await saveRoom(room);await audit(room.code,user.id,"turn_passed",{turn:room.state.turn});
+     broadcast(room.code,{type:"game_updated",room:publicRoom(room)});
+   }catch(error){sendError(ws,error.message)}
+   return;
   }
  });
  ws.on("close",()=>{clearTimeout(authTimeout);if(joined&&sockets.has(room.code)){sockets.get(room.code).delete(ws);broadcast(room.code,{type:"presence",userId:user.id,online:false});}});
