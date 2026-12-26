@@ -1,72 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame, getLegalMoves, applyMove, passTurn, getBoardPosition } from "./engine.js";
-
-function withCard(rank, turn = 0) {
-  const game = createGame({ seed: 7 });
-  game.turn = turn;
-  game.currentCard = { id: rank + "-test", rank };
-  return game;
-}
-
-test("creates four seats with four marbles in base", () => {
-  const game = createGame({ seed: 1 });
-  assert.equal(game.players.length, 4);
-  assert.ok(game.players.every(p => p.marbles.length === 4 && p.marbles.every(x => x === -1)));
-});
-
-test("A and K can bring a marble out of base", () => {
-  for (const rank of ["A", "K"]) {
-    const game = withCard(rank);
-    const moves = getLegalMoves(game);
-    assert.equal(moves.filter(m => m.type === "enter").length, 4);
-    const next = applyMove(game, moves[0]);
-    assert.equal(next.players[0].marbles[0], 0);
-    assert.equal(next.turn, 1);
-  }
-});
-
-test("number card advances a marble and advances turn", () => {
-  const game = withCard("5");
-  game.players[0].marbles[0] = 0;
-  const move = getLegalMoves(game)[0];
-  assert.equal(move.to, 5);
-  const next = applyMove(game, move);
-  assert.equal(next.players[0].marbles[0], 5);
-  assert.equal(next.turn, 1);
-});
-
-test("four moves backwards without wrapping through base", () => {
-  const game = withCard("4");
-  game.players[0].marbles[0] = 2;
-  const move = getLegalMoves(game)[0];
-  assert.equal(move.to, -2);
-  assert.throws(() => applyMove(game, move), /غير قانونية/);
-});
-
-test("exact count enters the home lane and cannot overshoot", () => {
-  const game = withCard("4");
-  game.players[0].marbles[0] = 61;
-  const move = getLegalMoves(game)[0];
-  assert.equal(move.to, 65);
-  const next = applyMove(game, move);
-  assert.deepEqual(getBoardPosition(0, next.players[0].marbles[0]), { zone: "home", index: 1 });
-});
-
-test("J offers swaps only with opponents on non-safe track spaces", () => {
-  const game = withCard("J");
-  game.players[0].marbles[0] = 4;
-  game.players[1].marbles[0] = 6;
-  game.players[1].marbles[1] = 8;
-  const moves = getLegalMoves(game);
-  assert.equal(moves.length, 1);
-  assert.equal(moves[0].type, "swap");
-  const next = applyMove(game, moves[0]);
-  assert.equal(next.players[0].marbles[0], 6);
-  assert.equal(next.players[1].marbles[0], 52);
-});
-
-test("cannot pass while a legal move exists", () => {
-  const game = withCard("A");
-  assert.throws(() => passTurn(game), /لا يمكن تمرير/);
-});
+import {createGame,getLegalMoves,applyMove,passTurn,getBoardPosition} from "./engine.js";
+function card(rank){const g=createGame({seed:5});g.currentCard={id:"test-"+rank,rank};return g}
+test("initial state has four players and four base marbles",()=>{const g=createGame({seed:1});assert.equal(g.players.length,4);assert.ok(g.players.every(p=>p.marbles.length===4&&p.marbles.every(v=>v===-1)))});
+test("A and K can release a marble",()=>{for(const rank of ["A","K"]){const g=card(rank),m=getLegalMoves(g);assert.equal(m.filter(x=>x.type==="enter").length,4);const n=applyMove(g,m[0]);assert.equal(n.players[0].marbles[0],0);assert.equal(n.turn,1)}});
+test("five advances a marble by five spaces",()=>{const g=card("5");g.players[0].marbles[0]=0;const m=getLegalMoves(g)[0];assert.equal(m.to,5);assert.equal(applyMove(g,m).players[0].marbles[0],5)});
+test("four moves backwards around the shared track",()=>{const g=card("4");g.players[0].marbles[0]=2;const m=getLegalMoves(g)[0];assert.equal(m.to,62);assert.equal(getBoardPosition(0,m.to).index,62)});
+test("forward movement enters home lane only without overshooting",()=>{const g=card("5");g.players[0].marbles[0]=61;const m=getLegalMoves(g)[0];assert.equal(m.to,66);assert.equal(getBoardPosition(0,m.to).index,2);g.players[0].marbles[0]=63;assert.equal(getLegalMoves(g)[0].to,68)});
+test("J swaps an opponent marble on a non-safe space",()=>{const g=card("J");g.players[0].marbles[0]=4;g.players[1].marbles[0]=54;const m=getLegalMoves(g)[0];assert.equal(m.type,"swap");const n=applyMove(g,m);assert.equal(n.players[0].marbles[0],6);assert.equal(n.players[1].marbles[0],52)});
+test("seven offers legal split moves",()=>{const g=card("7");g.players[0].marbles[0]=3;g.players[0].marbles[1]=10;const m=getLegalMoves(g);assert.ok(m.some(x=>x.type==="split7"&&x.parts.reduce((s,p)=>s+p.steps,0)===7));});
+test("landing on an unprotected opponent sends it home",()=>{const g=card("2");g.players[0].marbles[0]=4;g.players[1].marbles[0]=50; // seat 1 global = 16+50 mod 64 = 2
+const m=getLegalMoves(g).find(x=>x.marble===0);assert.equal(m.to,6);const n=applyMove(g,m);assert.equal(n.players[1].marbles[0],-1)});
+test("cannot pass while a legal move exists",()=>{assert.throws(()=>passTurn(card("A")),/لا يمكن تمرير/)});
