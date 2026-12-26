@@ -6,10 +6,15 @@ const copy=x=>structuredClone(x);
 export function createGame({seed=Date.now()}={}){
  const deck=[]; for(const rank of Object.keys(CARD_VALUES))for(let i=0;i<4;i++)deck.push({id:rank+"-"+i,rank});
  let x=Number(seed)>>>0||1;for(let i=deck.length-1;i>0;i--){x=(1664525*x+1013904223)>>>0;const j=x%(i+1);[deck[i],deck[j]]=[deck[j],deck[i]]}
- return {version:2,players:Array.from({length:4},(_,seat)=>({seat,team:teamOf(seat),marbles:Array(4).fill(-1)})),turn:0,deck,discard:[],currentCard:null,status:"playing",winner:null,lastAction:null};
+ const players=Array.from({length:4},(_,seat)=>({seat,team:teamOf(seat),marbles:Array(4).fill(-1),hand:[]}));
+ for(let round=0;round<4;round++)for(const p of players)p.hand.push(deck.pop());
+ return {version:2,players,turn:0,deck,discard:[],currentCard:null,status:"playing",winner:null,lastAction:null};
 }
 function draw(game){if(!game.deck.length){game.deck=game.discard.splice(0).reverse()}return game.deck.pop()??null}
-export function beginTurn(game){const n=copy(game);if(n.status==="playing"&&!n.currentCard){n.currentCard=draw(n);n.lastAction={type:"draw",seat:n.turn,card:n.currentCard?.rank??null}}return n}
+export function beginTurn(game){const n=copy(game);if(n.status!=="playing")return n;
+ if(n.players.every(p=>p.hand.length===0)){for(let round=0;round<4;round++)for(const p of n.players){const c=draw(n);if(c)p.hand.push(c)}}
+ n.currentCard=null;n.lastAction={type:"turn",seat:n.turn};return n}
+export function selectCard(game,cardId){const n=copy(game);if(n.status!=="playing")throw Error("المباراة منتهية");const card=n.players[n.turn].hand.find(c=>c.id===cardId);if(!card)throw Error("هذه الورقة ليست بيد اللاعب الحالي");n.currentCard=card;return n}
 function occupants(game,seat,progress){if(progress<0||progress>=64)return[];const g=globalAt(seat,progress),out=[];for(const p of game.players)p.marbles.forEach((v,i)=>{if(v>=0&&v<64&&globalAt(p.seat,v)===g)out.push({seat:p.seat,marble:i,team:p.team})});return out}
 function pathClear(game,seat,marble,from,steps){
  const dir=Math.sign(steps),count=Math.abs(steps);let p=from;
@@ -76,5 +81,5 @@ export function applyMove(game,action){
  if(n.players.filter(p=>p.team===teamOf(seat)).every(p=>p.marbles.every(v=>v>=64))){n.status="finished";n.winner=teamOf(seat)}else n.turn=(seat+1)%4;
  n.lastAction={type:action.type,seat,captured};return n;
 }
-export function passTurn(game){if(game.status!=="playing"||!game.currentCard)throw Error("لا يوجد دور لتمريره");if(getLegalMoves(game).length)throw Error("لا يمكن تمرير الدور مع وجود حركة قانونية");const n=copy(game);n.discard.push(n.currentCard);n.currentCard=null;n.lastAction={type:"pass",seat:n.turn};n.turn=(n.turn+1)%4;return n}
+export function passTurn(game){if(game.status!=="playing"||!game.currentCard)throw Error("لا يوجد دور لتمريره");if(getLegalMoves(game).length)throw Error("لا يمكن تمرير الدور مع وجود حركة قانونية");const n=copy(game);n.players[n.turn].hand=n.players[n.turn].hand.filter(c=>c.id!==n.currentCard.id);n.discard.push(n.currentCard);n.currentCard=null;n.lastAction={type:"pass",seat:n.turn};n.turn=(n.turn+1)%4;return n}
 export function getBoardPosition(seat,progress){if(progress<0)return{zone:"base"};if(progress>=64)return{zone:"home",index:progress-64};return{zone:"track",index:globalAt(seat,progress)}}
