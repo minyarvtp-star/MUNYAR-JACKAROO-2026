@@ -2,6 +2,16 @@ name: Backend and game engine checks
 on:
   push:
     branches: [main]
+    paths:
+      - "server/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "render.yaml"
+      - "supabase/**"
+      - "index.html"
+      - "vite.config.js"
+      - ".github/workflows/backend-check.yml"
   pull_request:
     branches: [main]
   workflow_dispatch:
