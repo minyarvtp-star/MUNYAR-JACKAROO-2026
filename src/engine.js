@@ -48,7 +48,7 @@ function split7Moves(game,seat){
    if(ok&&parts.length)out.push({type:"split7",parts});
   }
  }
- return out;
+ return [...new Map(out.map(m=>[JSON.stringify(m),m])).values()];
 }
 export function getLegalMoves(game,seat=game.turn,card=game.currentCard){
  if(game.status!=="playing"||!card||seat!==game.turn)return[];
