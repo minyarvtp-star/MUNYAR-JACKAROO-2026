@@ -14,3 +14,6 @@ test("cannot pass while a legal move exists",()=>{assert.throws(()=>passTurn(car
 
 test("players receive four cards and may select only a card from their own hand",()=>{const g=createGame({seed:9});assert.ok(g.players.every(p=>p.hand.length===4));const id=g.players[0].hand[0].id;assert.equal(selectCard(g,id).currentCard.id,id);assert.throws(()=>selectCard(g,"not-in-hand"),/ليست بيد/);});
 test("a new four-card hand is dealt after all players use their cards",()=>{const g=createGame({seed:9});g.players.forEach(p=>p.hand=[]);const n=beginTurn(g);assert.ok(n.players.every(p=>p.hand.length===4));});
+
+test("cannot land on an occupied safe square",()=>{const g=card("2");g.players[0].marbles[0]=6;g.players[1].marbles[0]=56;assert.equal(getLegalMoves(g).filter(m=>m.marble===0).length,0)});
+test("cannot enter an occupied private home-lane cell",()=>{const g=card("A");g.players[0].marbles[0]=63;g.players[0].marbles[1]=64;assert.equal(getLegalMoves(g).some(m=>m.marble===0),false)});
