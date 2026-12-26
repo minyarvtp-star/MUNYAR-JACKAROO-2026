@@ -23,8 +23,8 @@ const app = express();
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors({ origin: (origin, cb) => {
-  const allowed = (process.env.CLIENT_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
-  if (!origin || allowed.length === 0 || allowed.includes(origin)) return cb(null, true);
+  const allowed = (process.env.CLIENT_ORIGIN || "https://minyarvtp-star.github.io").split(",").map(x => x.trim()).filter(Boolean);
+  if (!origin || allowed.includes(origin)) return cb(null, true);
   return cb(new Error("Origin not allowed"));
 }, credentials: false }));
 app.use(express.json({ limit: "32kb" }));
@@ -141,7 +141,7 @@ const server=http.createServer(app);
 const wss=new WebSocketServer({noServer:true,maxPayload:16*1024});
 server.on("upgrade",(req,socket,head)=>{
  const url=new URL(req.url,"http://localhost");
- if(url.pathname!=="/ws"){socket.destroy();return;}
+ const allowed=(process.env.CLIENT_ORIGIN||"https://minyarvtp-star.github.io").split(",").map(x=>x.trim()).filter(Boolean);\n if(req.headers.origin&&!allowed.includes(req.headers.origin)){socket.destroy();return;}\n if(url.pathname!=="/ws"){socket.destroy();return;}
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
 });
 wss.on("connection",ws=>{
