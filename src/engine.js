@@ -77,7 +77,7 @@ export function applyMove(game,action){
   a.marbles[action.marble]=(globalAt(action.otherSeat,action.other)-startOf(seat)+64)%64;
   b.marbles[action.otherMarble]=(globalAt(seat,action.from)-startOf(action.otherSeat)+64)%64;
  }
- n.discard.push(n.currentCard);n.currentCard=null;
+ n.players[seat].hand=n.players[seat].hand.filter(c=>c.id!==n.currentCard.id);n.discard.push(n.currentCard);n.currentCard=null;
  if(n.players.filter(p=>p.team===teamOf(seat)).every(p=>p.marbles.every(v=>v>=64))){n.status="finished";n.winner=teamOf(seat)}else n.turn=(seat+1)%4;
  n.lastAction={type:action.type,seat,captured};return n;
 }
