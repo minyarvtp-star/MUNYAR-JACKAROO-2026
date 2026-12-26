@@ -3,10 +3,10 @@ export const SAFE_SPACES=new Set([0,8,16,24,32,40,48,56]);
 export const CARD_VALUES=Object.freeze({A:1,K:13,Q:12,J:"swap","10":10,"9":9,"8":8,"7":"split7","6":6,"5":5,"4":-4,"3":3,"2":2});
 const teamOf=s=>s%2, startOf=s=>s*16, globalAt=(s,p)=>(startOf(s)+p)%64;
 const copy=x=>structuredClone(x);
-export function createGame({seed=Date.now()}={}){
+export function createGame({seed=Date.now(),playerCount=4}={}){
  const deck=[]; for(const rank of Object.keys(CARD_VALUES))for(let i=0;i<4;i++)deck.push({id:rank+"-"+i,rank});
  let x=Number(seed)>>>0||1;for(let i=deck.length-1;i>0;i--){x=(1664525*x+1013904223)>>>0;const j=x%(i+1);[deck[i],deck[j]]=[deck[j],deck[i]]}
- const players=Array.from({length:4},(_,seat)=>({seat,team:teamOf(seat),marbles:Array(4).fill(-1),hand:[]}));
+ if(![2,4].includes(playerCount))throw new Error("عدد اللاعبين يجب أن يكون 2 أو 4");\n const players=Array.from({length:playerCount},(_,seat)=>({seat,team:teamOf(seat),marbles:Array(4).fill(-1),hand:[]}));
  for(let round=0;round<4;round++)for(const p of players)p.hand.push(deck.pop());
  return {version:2,players,turn:0,deck,discard:[],currentCard:null,status:"playing",winner:null,lastAction:null};
 }
@@ -56,7 +56,7 @@ export function getLegalMoves(game,seat=game.turn,card=game.currentCard){
  if(card.rank==="J"){
   const own=game.players[seat].marbles;
   for(let m=0;m<4;m++){const from=own[m];if(from<0||from>=64)continue;const a=globalAt(seat,from);
-   for(let os=0;os<4;os++){if(os===seat||teamOf(os)===teamOf(seat))continue;
+   for(let os=0;os<game.players.length;os++){if(os===seat||teamOf(os)===teamOf(seat))continue;
     game.players[os].marbles.forEach((other,om)=>{if(other<0||other>=64)return;const b=globalAt(os,other);if(SAFE_SPACES.has(a)||SAFE_SPACES.has(b))return;out.push({type:"swap",marble:m,otherSeat:os,otherMarble:om,from,other})});
    }
   }
@@ -78,8 +78,8 @@ export function applyMove(game,action){
   b.marbles[action.otherMarble]=(globalAt(seat,action.from)-startOf(action.otherSeat)+64)%64;
  }
  n.players[seat].hand=n.players[seat].hand.filter(c=>c.id!==n.currentCard.id);n.discard.push(n.currentCard);n.currentCard=null;
- if(n.players.filter(p=>p.team===teamOf(seat)).every(p=>p.marbles.every(v=>v>=64))){n.status="finished";n.winner=teamOf(seat)}else n.turn=(seat+1)%4;
+ if(n.players.filter(p=>p.team===teamOf(seat)).every(p=>p.marbles.every(v=>v>=64))){n.status="finished";n.winner=teamOf(seat)}else n.turn=(seat+1)%n.players.length;
  n.lastAction={type:action.type,seat,captured};return n;
 }
-export function passTurn(game){if(game.status!=="playing"||!game.currentCard)throw Error("لا يوجد دور لتمريره");if(getLegalMoves(game).length)throw Error("لا يمكن تمرير الدور مع وجود حركة قانونية");const n=copy(game);n.players[n.turn].hand=n.players[n.turn].hand.filter(c=>c.id!==n.currentCard.id);n.discard.push(n.currentCard);n.currentCard=null;n.lastAction={type:"pass",seat:n.turn};n.turn=(n.turn+1)%4;return n}
+export function passTurn(game){if(game.status!=="playing"||!game.currentCard)throw Error("لا يوجد دور لتمريره");if(getLegalMoves(game).length)throw Error("لا يمكن تمرير الدور مع وجود حركة قانونية");const n=copy(game);n.players[n.turn].hand=n.players[n.turn].hand.filter(c=>c.id!==n.currentCard.id);n.discard.push(n.currentCard);n.currentCard=null;n.lastAction={type:"pass",seat:n.turn};n.turn=(n.turn+1)%n.players.length;return n}
 export function getBoardPosition(seat,progress){if(progress<0)return{zone:"base"};if(progress>=64)return{zone:"home",index:progress-64};return{zone:"track",index:globalAt(seat,progress)}}
