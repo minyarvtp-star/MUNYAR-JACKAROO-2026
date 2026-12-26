@@ -21,7 +21,7 @@ function pathClear(game,seat,marble,from,steps){
  for(let i=0;i<count;i++){
   if(dir>0){p++;if(p===64){if(i!==count-1&&count-i-1>4)return null}else if(p>67)return null}
   else {if(p>=64)return null;p=(p-1+64)%64}
-  if(p<64){const occ=occupants(game,seat,p).filter(o=>!(o.seat===seat&&o.marble===marble));if(occ.some(o=>o.team===teamOf(seat)))return null;if(i<count-1&&occ.length)return null}
+  if(p<64){const occ=occupants(game,seat,p).filter(o=>!(o.seat===seat&&o.marble===marble));if(occ.some(o=>o.team===teamOf(seat)))return null;if(i<count-1&&occ.length)return null;if(i===count-1&&occ.length&&SAFE_SPACES.has(globalAt(seat,p)))return null}else if(game.players[seat].marbles.some((v,index)=>index!==marble&&v===p))return null
  }
  return p;
 }
