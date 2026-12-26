@@ -95,20 +95,20 @@ app.post("/api/rooms/:roomCode/join", authenticate, async (req,res) => {
   let room=rooms.get(roomCode);
   if(!room){const {data,error}=await adminDb.from("game_rooms").select("*").eq("code",roomCode).maybeSingle();if(error||!data)return fail(res,404,"الغرفة غير موجودة أو انتهت.");room={code:data.code,mode:data.mode,rules:data.rules,status:data.status,hostId:data.host_id,seats:data.seats||[],state:data.state||{},createdAt:data.created_at};rooms.set(roomCode,room);}
   if(room.status==="finished"||room.status==="closed")return fail(res,410,"هذه الغرفة مغلقة.");
-  if(room.seats.some(s=>s?.userId===req.user.id))return res.json({room:publicRoom(room)});
+  if(room.seats.some(s=>s?.userId===req.user.id))return res.json({room:publicRoom(room),game:gameView(room,req.user.id)});
   const free=room.seats.findIndex(s=>!s);
   if(free<0)return fail(res,409,"الغرفة مكتملة.");
   room.seats[free]={userId:req.user.id,name:parsed.data.displayName,ready:false};
   await saveRoom(room); await audit(roomCode,req.user.id,"player_joined",{seat:free});
   broadcast(roomCode,{type:"room_updated",room:publicRoom(room)});
-  res.json({room:publicRoom(room)});
+  res.json({room:publicRoom(room),game:gameView(room,req.user.id)});
 });
 
 app.get("/api/rooms/:roomCode", authenticate, async(req,res)=>{
  const room=rooms.get(String(req.params.roomCode).toUpperCase());
  if(!room)return fail(res,404,"الغرفة غير موجودة حالياً.");
  if(!room.seats.some(s=>s?.userId===req.user.id))return fail(res,403,"لست عضواً في هذه الغرفة.");
- res.json({room:publicRoom(room)});
+ res.json({room:publicRoom(room),game:gameView(room,req.user.id)});
 });
 
 async function requireAdmin(user){
@@ -168,7 +168,8 @@ wss.on("connection",ws=>{
    broadcast(room.code,{type:"room_updated",room:publicRoom(room)});return;
   }
   if(msg.type==="start"){
-   if(room.hostId!==user.id)return ws.send(JSON.stringify({type:"error",message:"بدء المباراة متاح لمنشئ الغرفة فقط."}));\n   if(room.status!=="waiting")return sendError(ws,"الغرفة ليست في حالة انتظار.");
+   if(room.hostId!==user.id)return ws.send(JSON.stringify({type:"error",message:"بدء المباراة متاح لمنشئ الغرفة فقط."}));
+   if(room.status!=="waiting")return sendError(ws,"الغرفة ليست في حالة انتظار.");
    if(room.seats.some(s=>!s)||room.seats.some(s=>!s.ready))return ws.send(JSON.stringify({type:"error",message:"يجب اكتمال المقاعد وموافقة جميع اللاعبين."}));
    room.status="active";room.state=beginTurn(createGame({playerCount:room.seats.length}));
    await saveRoom(room);await audit(room.code,user.id,"match_started",{mode:room.mode});
@@ -185,6 +186,7 @@ wss.on("connection",ws=>{
    if(seat!==room.state.turn)return sendError(ws,"ليس دورك الآن.");
    try{
      room.state=selectCard(room.state,String(msg.cardId||""));
+     await saveRoom(room);
      ws.send(JSON.stringify({type:"card_selected",game:gameView(room,user.id),legalMoves:getLegalMoves(room.state)}));
    }catch(error){sendError(ws,error.message)}
    return;
