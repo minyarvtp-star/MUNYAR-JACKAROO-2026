@@ -63,7 +63,7 @@ test("J offers swaps only with opponents on non-safe track spaces", () => {
   assert.equal(moves[0].type, "swap");
   const next = applyMove(game, moves[0]);
   assert.equal(next.players[0].marbles[0], 6);
-  assert.equal(next.players[1].marbles[0], 2);
+  assert.equal(next.players[1].marbles[0], 52);
 });
 
 test("cannot pass while a legal move exists", () => {
