@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from "react";
 import{createRoot}from"react-dom/client";
-import{createGame,beginTurn,getLegalMoves,applyMove,passTurn,getBoardPosition}from"./engine.js";
+import{createGame,beginTurn,getLegalMoves,applyMove,passTurn,getBoardPosition,selectCard}from"./engine.js";
 import"./style.css";
 const COLORS=["#e7b75c","#e46b78","#54a8e5","#58c99c"];
 const NAMES=["الأحمر","الأزرق","الأخضر","الأصفر"];
@@ -9,7 +9,7 @@ const BASE=[[[19,19],[28,19],[19,28],[28,28]],[[72,19],[81,19],[72,28],[81,28]],
 const HOME=[[[44,18],[44,25],[44,32],[44,39]],[[82,44],[75,44],[68,44],[61,44]],[[56,82],[56,75],[56,68],[56,61]],[[18,56],[25,56],[32,56],[39,56]]];
 function pos(seat,v,i){if(v<0)return BASE[seat][i];const p=getBoardPosition(seat,v);return p.zone==="track"?TRACK[p.index]:HOME[seat][Math.min(p.index,3)]}
 function fresh(){return beginTurn(createGame({seed:Date.now()}))}
-function App(){const[game,setGame]=useState(fresh),[choice,setChoice]=useState(null),[notice,setNotice]=useState("اسحب الحجر المتاح للبدء. اضغط على الحجر ثم اختر الحركة.");const moves=useMemo(()=>getLegalMoves(game),[game]);const card=game.currentCard;
+function App(){const[game,setGame]=useState(fresh),[choice,setChoice]=useState(null),[notice,setNotice]=useState("اسحب الحجر المتاح للبدء. اضغط على الحجر ثم اختر الحركة.");const moves=useMemo(()=>getLegalMoves(game),[game]);const card=game.currentCard;const hand=game.players[game.turn].hand;
 function commit(action){try{let n=applyMove(game,action);setChoice(null);if(n.status==="playing")n=beginTurn(n);setGame(n);setNotice(n.status==="finished"?"انتهت المباراة — الفريق الفائز: "+(n.winner===0?"الأحمر والأخضر":"الأزرق والأصفر"):"تم تنفيذ الحركة بنجاح.");}catch(e){setNotice(e.message)}}
 function selectMarble(seat,index){if(seat!==game.turn)return;const found=moves.filter(m=>m.marble===index||m.parts?.some(p=>p.marble===index));if(found.length===1)commit(found[0]);else if(found.length){setChoice({seat,index,actions:found});setNotice("اختر الحركة المناسبة من الخيارات.");}else setNotice("هذا الحجر لا يملك حركة قانونية بهذه الورقة.");}
 function pass(){try{let n=beginTurn(passTurn(game));setGame(n);setChoice(null);setNotice("لا توجد حركة قانونية، تم تمرير الدور.");}catch(e){setNotice(e.message)}}
@@ -24,7 +24,7 @@ return <main className="app"><header className="header"><div className="brand"><
 {game.players.map(p=>p.marbles.map((v,i)=>{const[x,y]=pos(p.seat,v,i),active=p.seat===game.turn&&moves.some(m=>m.marble===i||m.parts?.some(q=>q.marble===i));return <g key={p.seat+"-"+i} onClick={()=>selectMarble(p.seat,i)} style={{cursor:active?"pointer":"default"}}><circle cx={x} cy={y} r="3.1" fill={COLORS[p.seat]} stroke={active?"#fff":"#f2d9a5"} strokeWidth={active?"1.25":".55"}/><circle cx={x} cy={y} r="1" fill="#ffffff" opacity=".55"/></g>}))}
 </svg></div><div className="legend">{NAMES.map((n,i)=><span key={n}><i style={{background:COLORS[i]}}/>{n}</span>)}</div></section>
 <aside className="side"><section className="panel active-panel"><div className="panel-title">اللاعب النشط</div><div className="player"><span className="avatar" style={{background:COLORS[game.turn]}}>{game.turn+1}</span><div><b>{NAMES[game.turn]}</b><small>{game.turn%2===0?"الفريق الذهبي":"الفريق الفضي"}</small></div><span className="playing">يلعب الآن</span></div></section>
-<section className="panel card-panel"><div className="panel-title">الورقة الحالية</div><div className="card-face"><b>{card?.rank??"—"}</b><span>{card?.rank==="J"?"تبديل":card?.rank==="7"?"تقسيم سبعة":card?.rank==="4"?"عودة للخلف":card?"حركة":"لا توجد ورقة"}</span></div><p>{card?"اختر حجراً من اللوحة لتنفيذ الحركة.":"بانتظار ورقة جديدة."}</p></section>
+<section className="panel card-panel"><div className="panel-title">أوراق اللاعب — اختر ورقة</div><div className="hand">{hand.map(c=><button key={c.id} className={"hand-card "+(card?.id===c.id?"selected":"")} onClick={()=>{setGame(selectCard(game,c.id));setChoice(null);setNotice("تم اختيار الورقة "+c.rank+". اختر حجراً أو حركة.");}}><b>{c.rank}</b><small>{c.rank==="J"?"تبديل":c.rank==="7"?"تقسيم":c.rank==="4"?"للخلف":"حركة"}</small></button>)}</div><p>{card?"اختر حجراً من اللوحة لتنفيذ الحركة.":"اختر إحدى أوراقك الأربعة للعب."}</p></section>
 <section className="panel"><div className="panel-title">الحركات المتاحة <b className="count">{moves.length}</b></div><div className="moves">{(choice?.actions??moves).slice(0,12).map((m,i)=><button key={i} onClick={()=>commit(m)}>{typeof labels[m.type]==="function"?labels[m.type](m):labels[m.type]} <span>←</span></button>)}{!moves.length&&<p className="empty">لا توجد حركة قانونية بهذه الورقة.</p>}</div>{!moves.length&&<button className="pass" onClick={pass}>تمرير الدور</button>}</section><div className="notice">{notice}</div></aside></div>
 <footer><span>© MUNYAR JACKAROO</span><span>LOCAL PASS & PLAY · CLASSIC CORE</span></footer></main>}
 createRoot(document.getElementById("root")).render(<App/>);
