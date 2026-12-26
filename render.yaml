@@ -18,6 +18,6 @@ services:
       - key: ADMIN_BOOTSTRAP_EMAIL
         sync: false
       - key: CLIENT_ORIGIN
-        sync: false
+        value: https://minyarvtp-star.github.io
       - key: NODE_ENV
         value: production
