@@ -3,7 +3,7 @@ import{createRoot}from"react-dom/client";
 import{createGame,beginTurn,getLegalMoves,applyMove,passTurn,getBoardPosition,selectCard}from"./engine.js";
 import"./style.css";
 import OnlinePanel from "./OnlinePanel.jsx";
-const COLORS=["#e7b75c","#e46b78","#54a8e5","#58c99c"];
+const COLORS=["#e46b78","#54a8e5","#58c99c","#e7b75c"];
 const NAMES=["الأحمر","الأزرق","الأخضر","الأصفر"];
 const TRACK=Array.from({length:64},(_,i)=>{const side=Math.floor(i/16),n=i%16;const t=n/16;return side===0?[10+t*80,10]:side===1?[90,10+t*80]:side===2?[90-t*80,90]:[10,90-t*80]});
 const BASE=[[[19,19],[28,19],[19,28],[28,28]],[[72,19],[81,19],[72,28],[81,28]],[[72,72],[81,72],[72,81],[81,81]],[[19,72],[28,72],[19,81],[28,81]]];
