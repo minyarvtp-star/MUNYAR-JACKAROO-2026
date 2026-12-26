@@ -141,7 +141,9 @@ const server=http.createServer(app);
 const wss=new WebSocketServer({noServer:true,maxPayload:16*1024});
 server.on("upgrade",(req,socket,head)=>{
  const url=new URL(req.url,"http://localhost");
- const allowed=(process.env.CLIENT_ORIGIN||"https://minyarvtp-star.github.io").split(",").map(x=>x.trim()).filter(Boolean);\n if(req.headers.origin&&!allowed.includes(req.headers.origin)){socket.destroy();return;}\n if(url.pathname!=="/ws"){socket.destroy();return;}
+ const allowed=(process.env.CLIENT_ORIGIN||"https://minyarvtp-star.github.io").split(",").map(x=>x.trim()).filter(Boolean);
+ if(req.headers.origin&&!allowed.includes(req.headers.origin)){socket.destroy();return;}
+ if(url.pathname!=="/ws"){socket.destroy();return;}
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
 });
 wss.on("connection",ws=>{
